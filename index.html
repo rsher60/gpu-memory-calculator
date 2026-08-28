@@ -1,1 +1,1125 @@
-PLACEHOLDER
+<!DOCTYPE html>
+<html lang="en">
+<head>
+ <meta charset="UTF-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1.0">
+ <title>Advanced GPU Memory & KV Cache Calculator</title>
+ <style>
+ :root {
+ /* Red & White - Strawberry Shortcake theme */
+ --bg-color: #FBEBD8;
+ --card-bg: #FFFFFF;
+ --accent-color: #E53C38;
+ --text-main: #3D2621;
+ --text-muted: #8C6F63;
+ --border-color: rgba(61, 38, 33, 0.15);
+ --warn-color: #E53C38;
+ --tooltip-bg: #3D2621;
+ --formula-bg: #FBEBD8;
+ --peak-color: #E53C38;
+ }
+
+ body {
+ font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+ background-color: var(--bg-color);
+ color: var(--text-main);
+ margin: 0;
+ padding: 2rem;
+ display: flex;
+ justify-content: center;
+ }
+
+ .container {
+ max-width: 980px;
+ width: 100%;
+ }
+
+ h1 {
+ color: var(--accent-color);
+ margin-bottom: 0.5rem;
+ }
+
+ p.subtitle {
+ color: var(--text-muted);
+ margin-bottom: 2rem;
+ }
+
+ /* Step flow layout */
+ .flow {
+ display: flex;
+ flex-direction: column;
+ }
+
+ .flow-connector {
+ display: flex;
+ justify-content: center;
+ padding: 0.35rem 0;
+ }
+
+ .flow-connector svg {
+ opacity: 0.55;
+ }
+
+ .card {
+ background-color: var(--card-bg);
+ border: 1px solid var(--border-color);
+ border-radius: 8px;
+ padding: 1.5rem 1.75rem;
+ }
+
+ .step-header {
+ display: flex;
+ align-items: center;
+ gap: 0.65rem;
+ border-bottom: 1px solid var(--border-color);
+ padding-bottom: 0.6rem;
+ margin-bottom: 0.4rem;
+ }
+
+ .step-num {
+ flex-shrink: 0;
+ display: inline-flex;
+ align-items: center;
+ justify-content: center;
+ width: 28px;
+ height: 28px;
+ border-radius: 50%;
+ background-color: var(--accent-color);
+ color: #ffffff;
+ font-weight: 700;
+ font-size: 0.95rem;
+ }
+
+ .step-header h2 {
+ font-size: 1.25rem;
+ margin: 0;
+ color: var(--accent-color);
+ flex: 1;
+ }
+
+ .step-desc {
+ color: var(--text-muted);
+ font-size: 0.85rem;
+ line-height: 1.45;
+ margin: 0 0 1.25rem 0;
+ }
+
+ .section-label {
+ font-size: 0.75rem;
+ font-weight: 700;
+ text-transform: uppercase;
+ letter-spacing: 0.04em;
+ color: var(--text-muted);
+ margin: 1.5rem 0 0.75rem 0;
+ }
+
+ .section-label:first-of-type {
+ margin-top: 0;
+ }
+
+ /* Input grid: compact multi-column fields inside a step */
+ .input-grid {
+ display: grid;
+ grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+ gap: 1rem 1.5rem;
+ }
+
+ @media (max-width: 640px) {
+ .input-grid {
+ grid-template-columns: 1fr;
+ }
+ }
+
+ .form-group {
+ margin-bottom: 0;
+ }
+
+ label {
+ display: flex;
+ align-items: center;
+ font-size: 0.85rem;
+ font-weight: 500;
+ margin-bottom: 0.4rem;
+ color: var(--text-muted);
+ }
+
+ input, select {
+ width: 100%;
+ padding: 0.6rem;
+ background-color: var(--bg-color);
+ border: 1px solid var(--border-color);
+ border-radius: 6px;
+ color: var(--text-main);
+ font-size: 0.95rem;
+ box-sizing: border-box;
+ }
+
+ input:focus, select:focus {
+ outline: none;
+ border-color: var(--accent-color);
+ }
+
+ /* Results list */
+ .results {
+ margin-top: 1.5rem;
+ }
+
+ .metric {
+ display: flex;
+ flex-direction: column;
+ padding: 0.65rem 0;
+ border-bottom: 1px solid var(--border-color);
+ }
+
+ .metric:last-child {
+ border-bottom: none;
+ }
+
+ .metric-row {
+ display: flex;
+ justify-content: space-between;
+ align-items: center;
+ width: 100%;
+ }
+
+ .metric-label {
+ color: var(--text-muted);
+ font-size: 0.9rem;
+ display: flex;
+ align-items: center;
+ }
+
+ .metric-value {
+ font-weight: 600;
+ font-family: monospace;
+ font-size: 1.05rem;
+ }
+
+ /* Formula display styling inside metrics */
+ .formula-display {
+ font-family: monospace;
+ font-size: 0.76rem;
+ color: var(--text-main);
+ background-color: var(--formula-bg);
+ border: 1px solid var(--border-color);
+ padding: 4px 8px;
+ border-radius: 4px;
+ margin-top: 4px;
+ word-break: break-all;
+ line-height: 1.35;
+ }
+
+ .total-box {
+ background: var(--accent-color);
+ padding: 1rem;
+ border-radius: 6px;
+ margin-top: 1rem;
+ text-align: center;
+ }
+
+ .total-box.peak-box {
+ background: var(--card-bg);
+ border: 3px solid var(--accent-color);
+ }
+
+ .total-box .metric-label {
+ color: #ffffff;
+ justify-content: center;
+ }
+
+ .total-box .metric-value {
+ font-size: 1.5rem;
+ color: #ffffff;
+ }
+
+ .total-box .formula-display {
+ background-color: rgba(255, 255, 255, 0.18);
+ border-color: rgba(255, 255, 255, 0.5);
+ color: #ffffff;
+ }
+
+ .total-box.peak-box .metric-label,
+ .total-box.peak-box .metric-value {
+ color: var(--accent-color);
+ }
+
+ .total-box.peak-box .formula-display {
+ background-color: var(--bg-color);
+ border-color: var(--accent-color);
+ color: var(--text-main);
+ }
+
+ .total-box.naive-box {
+ background: var(--card-bg);
+ border: 2px dashed var(--text-muted);
+ }
+
+ .total-box.naive-box .metric-label,
+ .total-box.naive-box .metric-value {
+ color: var(--text-muted);
+ }
+
+ .total-box.naive-box .formula-display {
+ background-color: var(--bg-color);
+ border-color: var(--border-color);
+ color: var(--text-main);
+ }
+
+ .vllm-logo {
+ height: 24px;
+ width: auto;
+ vertical-align: middle;
+ flex-shrink: 0;
+ }
+
+ .warning-box {
+ background-color: rgba(229, 60, 56, 0.08);
+ border: 1px solid var(--warn-color);
+ color: var(--warn-color);
+ padding: 0.75rem;
+ border-radius: 6px;
+ font-size: 0.85rem;
+ margin-top: 1rem;
+ display: none;
+ }
+
+ .note-box {
+ background-color: rgba(229, 60, 56, 0.06);
+ border: 1px solid var(--accent-color);
+ color: var(--text-main);
+ padding: 0.75rem;
+ border-radius: 6px;
+ font-size: 0.8rem;
+ margin-top: 1rem;
+ line-height: 1.4;
+ display: none;
+ }
+
+ /* Tooltip Components */
+ .info-icon {
+ display: inline-flex;
+ align-items: center;
+ justify-content: center;
+ width: 15px;
+ height: 15px;
+ border-radius: 50%;
+ background-color: rgba(61, 38, 33, 0.12);
+ color: var(--accent-color);
+ font-size: 10px;
+ font-weight: bold;
+ font-family: sans-serif;
+ margin-left: 6px;
+ cursor: pointer;
+ position: relative;
+ flex-shrink: 0;
+ }
+
+ .info-icon:hover {
+ background-color: var(--accent-color);
+ color: #ffffff;
+ }
+
+ .tooltip-box {
+ visibility: hidden;
+ opacity: 0;
+ width: 290px;
+ background-color: var(--tooltip-bg);
+ color: #ffffff;
+ text-align: left;
+ border-radius: 6px;
+ padding: 0.75rem;
+ position: absolute;
+ z-index: 100;
+ bottom: 125%;
+ left: 50%;
+ transform: translateX(-50%);
+ box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5);
+ border: 1px solid var(--border-color);
+ font-size: 0.78rem;
+ font-weight: normal;
+ line-height: 1.4;
+ transition: opacity 0.2s, visibility 0.2s;
+ pointer-events: none;
+ }
+
+ .tooltip-box::after {
+ content: "";
+ position: absolute;
+ top: 100%;
+ left: 50%;
+ margin-left: -5px;
+ border-width: 5px;
+ border-style: solid;
+ border-color: var(--border-color) transparent transparent transparent;
+ }
+
+ .info-icon:hover .tooltip-box {
+ visibility: visible;
+ opacity: 1;
+ }
+
+ .tooltip-box code {
+ background-color: rgba(255, 255, 255, 0.12);
+ color: #FBEBD8;
+ padding: 2px 4px;
+ border-radius: 4px;
+ font-family: monospace;
+ font-size: 0.75rem;
+ display: block;
+ margin: 4px 0;
+ word-break: break-all;
+ }
+
+ .tooltip-box a {
+ color: #FBEBD8;
+ text-decoration: underline;
+ }
+
+ .tooltip-box .formula {
+ color: #FBEBD8;
+ font-family: monospace;
+ margin: 4px 0;
+ display: block;
+ }
+ </style>
+</head>
+<body>
+
+<div class="container">
+ <h1>Advanced GPU Memory & KV Cache Estimator</h1>
+ <p class="subtitle">Start from a model's Hugging Face config, see what a naive (no inference engine) memory estimate looks like, then layer in vLLM's PagedAttention to see the real steady-state and peak VRAM requirements.</p>
+
+ <div class="flow">
+
+ <!-- STEP 1: Model Configuration -->
+ <div class="card step-card">
+ <div class="step-header">
+ <span class="step-num">1</span>
+ <h2>Model Configuration</h2>
+ </div>
+ <p class="step-desc">Pick a known model to auto-fill its architecture from its published Hugging Face <code>config.json</code>, or choose "Custom" and enter every value by hand. Everything downstream is derived from these numbers.</p>
+
+ <div class="input-grid">
+ <div class="form-group">
+ <label for="modelSelect">
+ Model
+ <span class="info-icon">i
+ <span class="tooltip-box">
+ Pick a known model to auto-fill its architecture config (params, layers, heads, KV heads, head dim, MoE active params) from its published Hugging Face config.<br>
+ Choose "Custom" to enter every value manually.
+ </span>
+ </span>
+ </label>
+ <select id="modelSelect">
+ <option value="llama3-8b">Llama 3 / 3.1 8B</option>
+ <option value="llama3-70b">Llama 3 / 3.1 70B</option>
+ <option value="llama3.1-405b">Llama 3.1 405B</option>
+ <option value="llama2-7b">Llama 2 7B</option>
+ <option value="llama2-13b">Llama 2 13B</option>
+ <option value="llama2-70b">Llama 2 70B</option>
+ <option value="mistral-7b">Mistral 7B v0.1</option>
+ <option value="mixtral-8x7b">Mixtral 8x7B</option>
+ <option value="mixtral-8x22b">Mixtral 8x22B</option>
+ <option value="qwen2.5-7b">Qwen2.5 7B</option>
+ <option value="qwen2.5-14b">Qwen2.5 14B</option>
+ <option value="qwen2.5-32b">Qwen2.5 32B</option>
+ <option value="qwen2.5-72b">Qwen2.5 72B</option>
+ <option value="gemma2-9b">Gemma 2 9B</option>
+ <option value="gemma2-27b">Gemma 2 27B</option>
+ <option value="phi3-mini">Phi-3 Mini 3.8B</option>
+ </select>
+ </div>
+
+ <div class="form-group">
+ <label for="modelType">
+ Model Type
+ <span class="info-icon">i
+ <span class="tooltip-box">
+ Dense: every parameter is used for every token.<br>
+ MoE: only a subset of expert parameters activate per token, but ALL experts still live in VRAM as weights.
+ </span>
+ </span>
+ </label>
+ <select id="modelType">
+ <option value="dense" selected>Dense</option>
+ <option value="moe">Mixture-of-Experts (MoE)</option>
+ </select>
+ </div>
+
+ <div class="form-group">
+ <label for="params">
+ Total Model Parameters (B)
+ <span class="info-icon">i
+ <span class="tooltip-box">
+ Total parameter count of the model — for MoE this means ALL experts combined (e.g. 671B for DeepSeek-V3, 46.7B for Mixtral-8x7B).<br>
+ This is what determines weight memory: every expert must be resident in VRAM even though only some fire per token.
+ </span>
+ </span>
+ </label>
+ <input type="number" id="params" value="70" step="0.1" min="0.1">
+ </div>
+
+ <div class="form-group" id="activeParamsGroup" style="display:none;">
+ <label for="activeParams">
+ Active Params / Token (B)
+ <span class="info-icon">i
+ <span class="tooltip-box">
+ Parameters actually touched on the forward pass for a given token (routed experts + shared/dense layers).<br>
+ e.g. Mixtral-8x7B: ~12.9B active of 46.7B total.<br>
+ Does NOT reduce weight memory — only relevant for compute/FLOPs and rough latency intuition, shown here for reference.
+ </span>
+ </span>
+ </label>
+ <input type="number" id="activeParams" value="12.9" step="0.1" min="0.1">
+ </div>
+
+ <div class="form-group">
+ <label for="weightPrecision">
+ Weight Precision & Scheme
+ <span class="info-icon">i
+ <span class="tooltip-box">
+ Determines bytes allocated per weight parameter.<br>
+ • FP16/BF16: 2 bytes<br>
+ • INT8/FP8: 1 byte<br>
+ • INT4 (AWQ/GPTQ): 0.5 bytes + group metadata
+ </span>
+ </span>
+ </label>
+ <select id="weightPrecision">
+ <option value="16">16-bit (FP16 / BF16)</option>
+ <option value="8">8-bit (INT8 / FP8 Uncompressed)</option>
+ <option value="4">4-bit (INT4 / AWQ / GPTQ Quantized)</option>
+ </select>
+ </div>
+
+ <div class="form-group" id="groupSizeGroup">
+ <label for="groupSize">
+ Quantization Group Size (g)
+ <span class="info-icon">i
+ <span class="tooltip-box">
+ Number of parameters sharing one quantization scale.<br>
+ • Standard AWQ/GPTQ: Group 128<br>
+ • Stores an extra 16-bit FP16 scale per group (+0.125 bits/param).
+ </span>
+ </span>
+ </label>
+ <select id="groupSize">
+ <option value="128" selected>128 (Standard AWQ/GPTQ)</option>
+ <option value="64">64 (Higher Precision Overhead)</option>
+ <option value="32">32 (Fine-grained Overhead)</option>
+ <option value="0">Channel-wise (No Group Scales)</option>
+ </select>
+ </div>
+
+ <div class="form-group">
+ <label for="layers">
+ Number of Layers (L)
+ <span class="info-icon">i
+ <span class="tooltip-box">
+ HF config key: <code>num_hidden_layers</code><br>
+ Example: 80 for Llama-3-70B.<br>
+ <a href="https://huggingface.co/meta-llama/Meta-Llama-3-70B-Instruct/blob/main/config.json" target="_blank">View Llama 3 Config Example</a>
+ </span>
+ </span>
+ </label>
+ <input type="number" id="layers" value="80">
+ </div>
+
+ <div class="form-group">
+ <label for="numHeads">
+ Query Attention Heads (N_Q)
+ <span class="info-icon">i
+ <span class="tooltip-box">
+ HF config key: <code>num_attention_heads</code><br>
+ Total number of attention query heads in the model transformer blocks.
+ </span>
+ </span>
+ </label>
+ <input type="number" id="numHeads" value="64">
+ </div>
+
+ <div class="form-group">
+ <label for="numKvHeads">
+ Key-Value Heads (N_KV)
+ <span class="info-icon">i
+ <span class="tooltip-box">
+ HF config key: <code>num_key_value_heads</code><br>
+ • GQA: N_kv &lt; N_q (e.g. 8 KV heads vs 64 Q heads)<br>
+ • MHA: N_kv = N_q (If key is absent in config)<br>
+ • MQA: N_kv = 1
+ </span>
+ </span>
+ </label>
+ <input type="number" id="numKvHeads" value="8">
+ </div>
+
+ <div class="form-group">
+ <label for="headDim">
+ Head Dimension (d_head)
+ <span class="info-icon">i
+ <span class="tooltip-box">
+ HF config key: <code>head_dim</code><br>
+ If missing from JSON, derived as:<br>
+ <span class="formula">hidden_size / num_attention_heads</span>
+ </span>
+ </span>
+ </label>
+ <input type="number" id="headDim" value="128">
+ </div>
+ </div>
+
+ <div class="results">
+ <div class="section-label">Derived Architecture</div>
+
+ <div class="metric">
+ <div class="metric-row">
+ <span class="metric-label">
+ Attention Architecture:
+ <span class="info-icon">i
+ <span class="tooltip-box">
+ Calculated ratio of Query Heads to KV Heads (N_q / N_kv). GQA reduces KV cache size by this factor compared to standard MHA.
+ </span>
+ </span>
+ </span>
+ <span class="metric-value" id="attnType">GQA</span>
+ </div>
+ <div class="formula-display">Ratio = N_Q / N_KV</div>
+ </div>
+
+ <div class="metric" id="moeRatioMetric" style="display:none;">
+ <div class="metric-row">
+ <span class="metric-label">
+ Active/Total Param Ratio (MoE):
+ <span class="info-icon">i
+ <span class="tooltip-box">
+ Informational only — shows compute sparsity. Does NOT reduce weight memory below; all experts remain resident in VRAM regardless of routing.
+ </span>
+ </span>
+ </span>
+ <span class="metric-value" id="moeRatio">0%</span>
+ </div>
+ <div class="formula-display">Ratio = Active_Params / Total_Params</div>
+ </div>
+
+ <div class="metric">
+ <div class="metric-row">
+ <span class="metric-label">
+ Base Weights:
+ <span class="info-icon">i
+ <span class="tooltip-box">
+ Theoretical uncompressed model weight size. Uses TOTAL params — for MoE this includes every expert, since they all must be loaded even though only a subset activates per token.
+ </span>
+ </span>
+ </span>
+ <span class="metric-value" id="baseWeightMem">0.00 GB</span>
+ </div>
+ <div class="formula-display">M_base = Params_total × (Bits / 8) / 1024³</div>
+ </div>
+
+ <div class="metric">
+ <div class="metric-row">
+ <span class="metric-label">
+ Quantization Scales Overhead:
+ <span class="info-icon">i
+ <span class="tooltip-box">
+ FP16 scale metadata per quantization block.
+ </span>
+ </span>
+ </span>
+ <span class="metric-value" id="quantScaleMem">0.00 GB</span>
+ </div>
+ <div class="formula-display">M_scale = (Params × (2 / Group_Size)) / 1024³</div>
+ </div>
+
+ <div class="metric">
+ <div class="metric-row">
+ <span class="metric-label">Effective Weight Memory:</span>
+ <span class="metric-value" id="totalWeightMem">0.00 GB</span>
+ </div>
+ <div class="formula-display">M_weights = M_base + M_scale</div>
+ </div>
+
+ <div class="note-box" id="moeNote">
+ <strong>MoE note:</strong> weight memory above is computed from <em>total</em> parameters (all experts resident in VRAM). Active parameters only affect compute/FLOPs and are shown for reference — they do not shrink any memory figure on this page.
+ </div>
+ </div>
+ </div>
+
+ <div class="flow-connector">
+ <svg width="20" height="24" viewBox="0 0 20 24" fill="none"><path d="M10 0V22M10 22L2 14M10 22L18 14" stroke="#8C6F63" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+ </div>
+
+ <!-- STEP 2: Naive Memory Calculation -->
+ <div class="card step-card">
+ <div class="step-header">
+ <span class="step-num">2</span>
+ <h2>Naive Memory Calculation</h2>
+ </div>
+ <p class="step-desc">The plain back-of-envelope math with no inference engine involved: model weights (from Step 1) plus a straightforward, unpaged KV cache sized exactly to your batch and sequence length. This is the number you'd get without knowing anything about how vLLM manages memory.</p>
+
+ <div class="input-grid">
+ <div class="form-group">
+ <label for="kvPrecision">
+ KV Cache Precision
+ <span class="info-icon">i
+ <span class="tooltip-box">
+ Bytes per KV cache element. Applies to both this naive estimate and the vLLM calculation in Step 3.
+ </span>
+ </span>
+ </label>
+ <select id="kvPrecision">
+ <option value="2">2 Bytes (FP16 / BF16)</option>
+ <option value="1">1 Byte (FP8 / INT8)</option>
+ </select>
+ </div>
+
+ <div class="form-group">
+ <label for="seqLen">Sequence Length (S)</label>
+ <input type="number" id="seqLen" value="4096" step="128">
+ </div>
+
+ <div class="form-group">
+ <label for="batchSize">Target Batch Size (B)</label>
+ <input type="number" id="batchSize" value="16">
+ </div>
+ </div>
+
+ <div class="results">
+ <div class="section-label">Naive Results</div>
+
+ <div class="metric">
+ <div class="metric-row">
+ <span class="metric-label">
+ Naive KV Cache (Batch = <span class="batchSizeLabel">16</span>):
+ <span class="info-icon">i
+ <span class="tooltip-box">
+ Exact active sequence KV cache, sized precisely — no block rounding, no fragmentation, no paging.
+ </span>
+ </span>
+ </span>
+ <span class="metric-value" id="exactKvMem">0.00 GB</span>
+ </div>
+ <div class="formula-display">M_KV_naive = 2 × L × N_KV × d_head × S × Bytes × B / 1024³</div>
+ </div>
+
+ <div class="total-box naive-box">
+ <div class="metric-label">
+ Naive Total Memory (No Inference Engine)
+ <span class="info-icon">i
+ <span class="tooltip-box">
+ Weights + raw KV cache for the active batch. Ignores PagedAttention block allocation, internal fragmentation, continuous batching, the prefill activation spike, and vLLM's fixed engine overhead — all covered in Step 3.<br>
+ Useful as a baseline to see how much vLLM's memory management actually buys you.
+ </span>
+ </span>
+ </div>
+ <div class="metric-value" id="naiveTotalMem">0.00 GB</div>
+ <div class="formula-display">M_naive = M_weights (Step 1) + M_KV_naive</div>
+ </div>
+ </div>
+ </div>
+
+ <div class="flow-connector">
+ <svg width="20" height="24" viewBox="0 0 20 24" fill="none"><path d="M10 0V22M10 22L2 14M10 22L18 14" stroke="#8C6F63" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+ </div>
+
+ <!-- STEP 3: vLLM / PagedAttention -->
+ <div class="card step-card">
+ <div class="step-header">
+ <img src="data:image/png;base64,PLACEHOLDER_LOGO_B64" alt="vLLM logo" class="vllm-logo">
+ <span class="step-num">3</span>
+ <h2>vLLM / PagedAttention Calculation</h2>
+ </div>
+ <p class="step-desc">Now layer in how vLLM actually manages memory on top of the same weights, sequence length and batch size from Steps 1–2: block-based KV paging, the resulting internal fragmentation, vLLM's fixed engine overhead, and the prefill activation spike.</p>
+
+ <div class="input-grid">
+ <div class="form-group">
+ <label for="blockSize">
+ PagedAttention Block Size (Tokens)
+ <span class="info-icon">i
+ <span class="tooltip-box">
+ Size of virtual memory blocks allocated by vLLM for KV cache pages (Default: 16 tokens).
+ </span>
+ </span>
+ </label>
+ <select id="blockSize">
+ <option value="16" selected>16 Tokens (vLLM Default)</option>
+ <option value="32">32 Tokens (Higher Throughput)</option>
+ <option value="64">64 Tokens</option>
+ <option value="1">Unpaged / Continuous Memory</option>
+ </select>
+ </div>
+
+ <div class="form-group">
+ <label for="activationMultiplier">
+ Prefill Activation Multiplier (c)
+ <span class="info-icon">i
+ <span class="tooltip-box">
+ Accounts for intermediate buffers held simultaneously during the prefill forward pass: FFN expansion (~4× hidden size), attention softmax/QKV intermediates, and framework-level temporary allocations.<br>
+ Typical range: 2 (memory-efficient attention, minimal buffering) to 6 (naive/unfused kernels). vLLM with FlashAttention is usually closer to 2–3.
+ </span>
+ </span>
+ </label>
+ <input type="number" id="activationMultiplier" value="4" step="0.5" min="1">
+ </div>
+
+ <div class="form-group">
+ <label for="gpuVram">Single GPU VRAM (GB)</label>
+ <select id="gpuVram">
+ <option value="80">80 GB (H100 / A100)</option>
+ <option value="24">24 GB (L4 / RTX 4090 / 3090)</option>
+ <option value="40">40 GB (A100 40GB / A10G)</option>
+ <option value="96">96 GB (H200)</option>
+ <option value="192">192 GB (MI300X)</option>
+ </select>
+ </div>
+ </div>
+
+ <div class="results">
+ <div class="section-label">vLLM Memory Breakdown</div>
+
+ <div class="metric">
+ <div class="metric-row">
+ <span class="metric-label">
+ Paged KV Cache (Allocated):
+ <span class="info-icon">i
+ <span class="tooltip-box">
+ Actual block-allocated VRAM in vLLM.
+ </span>
+ </span>
+ </span>
+ <span class="metric-value" id="pagedKvMem">0.00 GB</span>
+ </div>
+ <div class="formula-display">M_KV_paged = ⌈S / Block_Size⌉ × Block_Size × (2 × L × N_KV × d_head × Bytes) × B / 1024³</div>
+ </div>
+
+ <div class="metric">
+ <div class="metric-row">
+ <span class="metric-label">
+ Internal Fragmentation Waste:
+ <span class="info-icon">i
+ <span class="tooltip-box">
+ Memory allocated but unused in final partial block, relative to the naive/exact KV cache from Step 2.
+ </span>
+ </span>
+ </span>
+ <span class="metric-value" id="fragMem" style="color: var(--warn-color);">0.00 MB</span>
+ </div>
+ <div class="formula-display">M_frag = M_KV_paged - M_KV_naive</div>
+ </div>
+
+ <div class="metric">
+ <div class="metric-row">
+ <span class="metric-label">
+ Fixed CUDA/Framework Overhead:
+ <span class="info-icon">i
+ <span class="tooltip-box">
+ CUDA context, PyTorch caching allocator reserve, NCCL init. Roughly fixed per GPU process, independent of model size — not the same thing as prefill activations below.
+ </span>
+ </span>
+ </span>
+ <span class="metric-value" id="overheadMem">0.00 GB</span>
+ </div>
+ <div class="formula-display">M_fixed ≈ 1.5 GB (constant)</div>
+ </div>
+
+ <div class="metric">
+ <div class="metric-row">
+ <span class="metric-label">
+ Hidden Size (derived):
+ <span class="info-icon">i
+ <span class="tooltip-box">
+ Used only for the prefill activation memory estimate below. Approximation — actual hidden_size may differ slightly from N_Q × d_head in some architectures.
+ </span>
+ </span>
+ </span>
+ <span class="metric-value" id="hiddenSize">0</span>
+ </div>
+ <div class="formula-display">hidden_size ≈ N_Q × d_head</div>
+ </div>
+
+ <div class="metric">
+ <div class="metric-row">
+ <span class="metric-label">
+ Prefill Activation Memory:
+ <span class="info-icon">i
+ <span class="tooltip-box">
+ Transient peak memory during the prefill forward pass — FFN intermediates, attention buffers, framework temporaries. This is usually the REAL ceiling on max batch size for long-context serving, not the steady-state KV cache.<br>
+ Not held simultaneously with decode-time paged KV growth at the same magnitude, but must be accounted for at the moment prefill runs.
+ </span>
+ </span>
+ </span>
+ <span class="metric-value" id="activationMem" style="color: var(--peak-color);">0.00 GB</span>
+ </div>
+ <div class="formula-display">M_act = B × S × hidden_size × L × Bytes × c / 1024³</div>
+ </div>
+
+ <div class="total-box">
+ <div class="metric-label">
+ Steady-State VRAM (Decode)
+ <span class="info-icon">i
+ <span class="tooltip-box">
+ What's resident once prefill has completed and the engine is in steady-state decode: weights, allocated KV cache pool, fixed overhead. This is what vLLM sizes its KV cache pool against.
+ </span>
+ </span>
+ </div>
+ <div class="metric-value" id="totalMem">0.00 GB</div>
+ <div class="formula-display">M_steady = M_weights + M_KV_paged + M_fixed</div>
+ </div>
+
+ <div class="total-box peak-box">
+ <div class="metric-label">
+ Peak VRAM (Incl. Prefill Spike)
+ <span class="info-icon">i
+ <span class="tooltip-box">
+ The number that actually determines whether you OOM. vLLM's startup profiling pass accounts for this by shrinking the KV cache pool it reserves — but if you're estimating capacity by hand, this is the real requirement at the moment a full batch hits prefill simultaneously.
+ </span>
+ </span>
+ </div>
+ <div class="metric-value" id="peakMem">0.00 GB</div>
+ <div class="formula-display">M_peak = M_weights + M_KV_paged + M_fixed + M_act</div>
+ </div>
+
+ <div class="warning-box" id="fragWarning">
+ <strong>Fragmentation Alert:</strong> High block size relative to sequence length causes significant internal fragmentation.
+ </div>
+ </div>
+ </div>
+
+ <div class="flow-connector">
+ <svg width="20" height="24" viewBox="0 0 20 24" fill="none"><path d="M10 0V22M10 22L2 14M10 22L18 14" stroke="#8C6F63" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+ </div>
+
+ <!-- STEP 4: Scaling & Capacity Insights -->
+ <div class="card step-card">
+ <div class="step-header">
+ <span class="step-num">4</span>
+ <h2>Scaling & Capacity Insights</h2>
+ </div>
+ <p class="step-desc">What this configuration means in practice: how many PagedAttention blocks it consumes, how many concurrent sequences fit on one GPU, and how many GPUs you need once the prefill spike from Step 3 is accounted for.</p>
+
+ <div class="results">
+ <div class="metric">
+ <div class="metric-row">
+ <span class="metric-label">Blocks Allocated per Seq:</span>
+ <span class="metric-value" id="blocksPerSeq">0</span>
+ </div>
+ <div class="formula-display">N_blocks = ⌈S / Block_Size⌉</div>
+ </div>
+
+ <div class="metric">
+ <div class="metric-row">
+ <span class="metric-label">Total Paged Blocks (Batch):</span>
+ <span class="metric-value" id="totalBlocks">0</span>
+ </div>
+ <div class="formula-display">N_total_blocks = N_blocks × B</div>
+ </div>
+
+ <div class="metric">
+ <div class="metric-row">
+ <span class="metric-label">
+ Max Concurrency (1 GPU, Steady-State):
+ <span class="info-icon">i
+ <span class="tooltip-box">
+ Maximum batch size fitting into remaining VRAM after weights + fixed overhead, ignoring the prefill spike. Real-world safe concurrency is lower once you account for the prefill activation peak.
+ </span>
+ </span>
+ </span>
+ <span class="metric-value" id="maxBatch">0</span>
+ </div>
+ <div class="formula-display">B_max = ⌊(VRAM - M_weights - M_fixed) / M_KV_per_seq_paged⌋</div>
+ </div>
+
+ <div class="metric">
+ <div class="metric-row">
+ <span class="metric-label">GPUs Required (Min TP, Peak-Aware):</span>
+ <span class="metric-value" id="gpusReq">0</span>
+ </div>
+ <div class="formula-display">TP_min = ⌈M_peak / GPU_VRAM⌉</div>
+ </div>
+ </div>
+ </div>
+
+ </div>
+</div>
+
+<script>
+ // Architecture presets sourced from each model's published Hugging Face config.json
+ const MODEL_PRESETS = {
+ 'llama3-8b': { type: 'dense', params: 8, layers: 32, numHeads: 32, numKvHeads: 8, headDim: 128 },
+ 'llama3-70b': { type: 'dense', params: 70, layers: 80, numHeads: 64, numKvHeads: 8, headDim: 128 },
+ 'llama3.1-405b': { type: 'dense', params: 405, layers: 126, numHeads: 128, numKvHeads: 8, headDim: 128 },
+ 'llama2-7b': { type: 'dense', params: 7, layers: 32, numHeads: 32, numKvHeads: 32, headDim: 128 },
+ 'llama2-13b': { type: 'dense', params: 13, layers: 40, numHeads: 40, numKvHeads: 40, headDim: 128 },
+ 'llama2-70b': { type: 'dense', params: 70, layers: 80, numHeads: 64, numKvHeads: 8, headDim: 128 },
+ 'mistral-7b': { type: 'dense', params: 7.3, layers: 32, numHeads: 32, numKvHeads: 8, headDim: 128 },
+ 'mixtral-8x7b': { type: 'moe', params: 46.7, activeParams: 12.9, layers: 32, numHeads: 32, numKvHeads: 8, headDim: 128 },
+ 'mixtral-8x22b': { type: 'moe', params: 141, activeParams: 39, layers: 56, numHeads: 48, numKvHeads: 8, headDim: 128 },
+ 'qwen2.5-7b': { type: 'dense', params: 7.6, layers: 28, numHeads: 28, numKvHeads: 4, headDim: 128 },
+ 'qwen2.5-14b': { type: 'dense', params: 14.7, layers: 48, numHeads: 40, numKvHeads: 8, headDim: 128 },
+ 'qwen2.5-32b': { type: 'dense', params: 32.5, layers: 64, numHeads: 40, numKvHeads: 8, headDim: 128 },
+ 'qwen2.5-72b': { type: 'dense', params: 72.7, layers: 80, numHeads: 64, numKvHeads: 8, headDim: 128 },
+ 'gemma2-9b': { type: 'dense', params: 9.24, layers: 42, numHeads: 16, numKvHeads: 8, headDim: 256 },
+ 'gemma2-27b': { type: 'dense', params: 27.2, layers: 46, numHeads: 32, numKvHeads: 16, headDim: 128 },
+ 'phi3-mini': { type: 'dense', params: 3.8, layers: 32, numHeads: 32, numKvHeads: 32, headDim: 96 },
+ };
+
+ let applyingPreset = false;
+
+ function applyModelPreset() {
+ const key = document.getElementById('modelSelect').value;
+ if (key === 'custom') return;
+ const preset = MODEL_PRESETS[key];
+ if (!preset) return;
+
+ applyingPreset = true;
+ document.getElementById('modelType').value = preset.type;
+ document.getElementById('params').value = preset.params;
+ document.getElementById('activeParams').value = preset.activeParams || '';
+ document.getElementById('layers').value = preset.layers;
+ document.getElementById('numHeads').value = preset.numHeads;
+ document.getElementById('numKvHeads').value = preset.numKvHeads;
+ document.getElementById('headDim').value = preset.headDim;
+ applyingPreset = false;
+
+ calculateMemory();
+ }
+
+ // Editing an architecture field directly means the config no longer matches
+ // the selected preset, so fall back to "Custom".
+ function markCustomOnManualEdit() {
+ if (applyingPreset) return;
+ document.getElementById('modelSelect').value = 'custom';
+ }
+
+ function calculateMemory() {
+ // Read Inputs
+ const modelType = document.getElementById('modelType').value;
+ const params = parseFloat(document.getElementById('params').value);
+ const activeParams = parseFloat(document.getElementById('activeParams').value);
+ const weightBits = parseFloat(document.getElementById('weightPrecision').value);
+ const groupSize = parseFloat(document.getElementById('groupSize').value);
+ const layers = parseFloat(document.getElementById('layers').value);
+ const numHeads = parseFloat(document.getElementById('numHeads').value);
+ const numKvHeads = parseFloat(document.getElementById('numKvHeads').value);
+ const headDim = parseFloat(document.getElementById('headDim').value);
+ const blockSize = parseFloat(document.getElementById('blockSize').value);
+ const kvBytes = parseFloat(document.getElementById('kvPrecision').value);
+ const seqLen = parseFloat(document.getElementById('seqLen').value);
+ const batchSize = parseFloat(document.getElementById('batchSize').value);
+ const activationMultiplier = parseFloat(document.getElementById('activationMultiplier').value);
+ const gpuVram = parseFloat(document.getElementById('gpuVram').value);
+
+ // UI Updates for Batch Size Label, Group Size & MoE visibility
+ document.querySelectorAll('.batchSizeLabel').forEach(el => el.innerText = batchSize);
+ document.getElementById('groupSizeGroup').style.display = (weightBits < 16) ? 'block' : 'none';
+
+ const isMoe = (modelType === 'moe');
+ document.getElementById('activeParamsGroup').style.display = isMoe ? 'block' : 'none';
+ document.getElementById('moeRatioMetric').style.display = isMoe ? 'block' : 'none';
+ document.getElementById('moeNote').style.display = isMoe ? 'block' : 'none';
+
+ if (isMoe) {
+ const moeRatio = (activeParams / params) * 100;
+ document.getElementById('moeRatio').innerText = moeRatio.toFixed(1) + '%';
+ }
+
+ // 1. Attention Architecture Classification
+ const ratio = numHeads / numKvHeads;
+ let attnType = "GQA";
+ if (numKvHeads === 1) attnType = "MQA";
+ else if (numHeads === numKvHeads) attnType = "MHA";
+ document.getElementById('attnType').innerText = `${attnType} (${ratio.toFixed(1)}:1)`;
+
+ // 2. Model Weight & Quantization Scale Metadata Calculations
+ // NOTE: always uses TOTAL params, even for MoE — every expert is resident in VRAM.
+ const baseWeightMemGB = (params * 1e9 * (weightBits / 8)) / (1024 ** 3);
+
+ let quantScaleMemGB = 0;
+ if (weightBits < 16 && groupSize > 0) {
+ const scalesPerParam = 2 / groupSize;
+ quantScaleMemGB = (params * 1e9 * scalesPerParam) / (1024 ** 3);
+ }
+ const totalWeightMemGB = baseWeightMemGB + quantScaleMemGB;
+
+ // 3. Naive (unpaged) vs Paged KV Cache Calculations
+ const exactKvBytesPerSeq = 2 * layers * numKvHeads * headDim * seqLen * kvBytes;
+ const exactKvMemGB = (exactKvBytesPerSeq * batchSize) / (1024 ** 3);
+
+ const blocksPerSeq = Math.ceil(seqLen / blockSize);
+ const totalAllocatedTokensPerSeq = blocksPerSeq * blockSize;
+ const pagedKvBytesPerSeq = 2 * layers * numKvHeads * headDim * totalAllocatedTokensPerSeq * kvBytes;
+ const pagedKvMemGB = (pagedKvBytesPerSeq * batchSize) / (1024 ** 3);
+
+ const fragMemBytes = (pagedKvBytesPerSeq - exactKvBytesPerSeq) * batchSize;
+ const fragMemMB = fragMemBytes / (1024 ** 2);
+ const wastedTokenRatio = (totalAllocatedTokensPerSeq - seqLen) / totalAllocatedTokensPerSeq;
+
+ // 4. Fixed overhead (CUDA context / allocator reserve — not scaled by weights)
+ const fixedOverheadGB = 1.5;
+
+ // 5. Prefill activation memory (the real OOM ceiling for long-context / large-batch prefill)
+ const hiddenSize = numHeads * headDim;
+ const activationBytesGB = (batchSize * seqLen * hiddenSize * layers * kvBytes * activationMultiplier) / (1024 ** 3);
+
+ // 6. Totals
+ const naiveTotalGB = totalWeightMemGB + exactKvMemGB;
+ const steadyStateGB = totalWeightMemGB + pagedKvMemGB + fixedOverheadGB;
+ const peakGB = steadyStateGB + activationBytesGB;
+
+ // 7. Compute Scaling Insights
+ const gpusReq = Math.ceil(peakGB / gpuVram);
+ const vramForKVOneGpu = gpuVram - totalWeightMemGB - fixedOverheadGB;
+ let maxBatchOneGpu = 0;
+ if (vramForKVOneGpu > 0) {
+ maxBatchOneGpu = Math.floor((vramForKVOneGpu * (1024 ** 3)) / pagedKvBytesPerSeq);
+ }
+
+ // Output Rendering
+ document.getElementById('baseWeightMem').innerText = baseWeightMemGB.toFixed(2) + ' GB';
+ document.getElementById('quantScaleMem').innerText = quantScaleMemGB.toFixed(2) + ' GB';
+ document.getElementById('totalWeightMem').innerText = totalWeightMemGB.toFixed(2) + ' GB';
+
+ document.getElementById('exactKvMem').innerText = exactKvMemGB.toFixed(2) + ' GB';
+ document.getElementById('pagedKvMem').innerText = pagedKvMemGB.toFixed(2) + ' GB';
+ document.getElementById('fragMem').innerText = fragMemMB.toFixed(2) + ' MB (' + (wastedTokenRatio * 100).toFixed(1) + '%)';
+
+ document.getElementById('overheadMem').innerText = fixedOverheadGB.toFixed(2) + ' GB';
+ document.getElementById('hiddenSize').innerText = hiddenSize.toLocaleString();
+ document.getElementById('activationMem').innerText = activationBytesGB.toFixed(2) + ' GB';
+
+ document.getElementById('naiveTotalMem').innerText = naiveTotalGB.toFixed(2) + ' GB';
+ document.getElementById('totalMem').innerText = steadyStateGB.toFixed(2) + ' GB';
+ document.getElementById('peakMem').innerText = peakGB.toFixed(2) + ' GB';
+
+ document.getElementById('blocksPerSeq').innerText = blocksPerSeq;
+ document.getElementById('totalBlocks').innerText = blocksPerSeq * batchSize;
+ document.getElementById('maxBatch').innerText = maxBatchOneGpu > 0 ? maxBatchOneGpu : 'N/A (OOM)';
+ document.getElementById('gpusReq').innerText = gpusReq + ' x ' + gpuVram + 'GB';
+
+ const fragWarning = document.getElementById('fragWarning');
+ fragWarning.style.display = (wastedTokenRatio > 0.15 && blockSize > 1) ? 'block' : 'none';
+ }
+
+ // Add Event Listeners
+ // Both 'input' and 'change' are wired up because Safari does not reliably
+ // fire 'input' for <select> elements — only 'change'.
+ const inputs = document.querySelectorAll('input, select');
+ inputs.forEach(input => {
+ input.addEventListener('input', calculateMemory);
+ input.addEventListener('change', calculateMemory);
+ });
+
+ document.getElementById('modelSelect').addEventListener('input', applyModelPreset);
+ document.getElementById('modelSelect').addEventListener('change', applyModelPreset);
+
+ ['modelType', 'params', 'activeParams', 'layers', 'numHeads', 'numKvHeads', 'headDim'].forEach(id => {
+ document.getElementById(id).addEventListener('input', markCustomOnManualEdit);
+ document.getElementById(id).addEventListener('change', markCustomOnManualEdit);
+ });
+
+ // Initial calculation
+ calculateMemory();
+</script>
+
+</body>
+</html>
